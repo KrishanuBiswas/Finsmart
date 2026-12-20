@@ -1,0 +1,25 @@
+{
+  "name": "finsmart",
+  "private": true,
+  "version": "2.1.1",
+  "type": "module",
+  "description": "A private personal finance tracker for INR, built for the browser.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.js",
+    "start": "node scripts/serve.js",
+    "test": "node --test test/*.test.js",
+    "test:browser": "node test/browser.js && node test/rollover.js",
+    "test:a11y": "node test/accessibility.js",
+    "check": "npm run build && npm test && npm run test:browser && npm run test:a11y"
+  },
+  "devDependencies": {
+    "@fontsource-variable/dm-sans": "5.3.1",
+    "lucide": "1.8.0",
+    "esbuild": "^0.27.4",
+    "playwright-core": "^1.58.0",
+    "axe-core": "^4.11.1"
+  }
+}
