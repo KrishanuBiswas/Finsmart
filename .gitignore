@@ -1,0 +1,14 @@
+node_modules/
+dist/
+test-results/
+*.log
+.DS_Store
+Thumbs.db
+.env
+.env.*
+*.pem
+*.key
+Finsmart-backup-*.json
+Finsmart-transactions-*.csv
+Finsmart_Export*.json
+backups/
