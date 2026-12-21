@@ -4,7 +4,7 @@
 
 [Desktop app](Finsmart.html) · [Website package](Finsmart-Website.zip) · [Banking demo](BANKING.md) · [Launch guide](LAUNCH.md) · [3.0 beta test report](QA.md)
 
-![Finsmart dashboard showing example balances, spending categories and recent transactions](Finsmart-preview.png)
+![Finsmart dashboard showing example balances, spending categories and recent transactions](https://raw.githubusercontent.com/KrishanuBiswas/Finsmart/252124a/Finsmart-preview.png)
 
 ## Quick start
 
