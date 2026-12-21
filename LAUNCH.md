@@ -1,8 +1,8 @@
-# Finsmart 2.1.1 launch guide
+# Finsmart 3.0 beta launch guide
 
 **You can try Finsmart now.** Open **Finsmart.html** in a current desktop browser. The first screen uses sample data. Choose **Start using Finsmart** or **Demo · Get started** to create a private workspace or restore records.
 
-The app works as a personal finance tracker for Indian rupees. It has no hosted accounts, automatic bank access or shared online database. Each browser profile on your site has its own workspace. The website package is ready for a staging deployment. No public site has been created.
+The app works as a personal finance tracker for Indian rupees. The banking feature is a free simulation using fictional accounts. It has no hosted accounts, live bank access or shared online database. Each browser profile on your site has its own workspace. The website package is ready for a staging deployment. No public site has been created.
 
 ## What to share
 
@@ -12,6 +12,8 @@ The app works as a personal finance tracker for Indian rupees. It has no hosted 
 | Finsmart-Website.zip | The static website. Its index.html sits at the archive root. |
 | Finsmart-Source.zip | Editable code, dependency lockfile, tests and documentation for the maintainer. |
 | QA.md | Bug fixes, test coverage and remaining checks for this release. |
+| BANKING.md | Demo walkthrough, API contract and the remaining work for a live provider. |
+| Bank-demo.png | Two fictional accounts, automatic categories and preset transactions. |
 | Finsmart-preview.png | A desktop screenshot using only fictional demo records. |
 | Safe-to-spend.png | The payday planner and purchase checker with sample figures. |
 
@@ -26,6 +28,8 @@ For a public release, give visitors the final HTTPS address. Their local data wi
 5. Run the checks below on the staging address using fictional entries. Repeat after connecting the final domain. For updates, deploy the whole website together. Ask testers to close all tabs on that origin and reopen once the new worker has installed.
 
 ## Before promoting the public link
+
+- [ ] Select **Bank accounts**, connect Grove Bank, simulate a coffee and sync again. The balance should stay at ₹53,130 after the second sync. Confirm that **Exit bank demo** removes the sample accounts and leaves the personal workspace unchanged. Describe this feature as a simulation everywhere it is offered.
 
 - [ ] Check the site and any install prompt on physical Android and iOS devices, Safari and Firefox. The included desktop browser tests cover Chrome and Edge. Simulated mobile widths do not establish physical-device compatibility.
 - [ ] Start in the demo, then create a workspace. Use an opening balance of ₹1,000, income of ₹500 and an expense of ₹80. The balance should be ₹1,420 and this month's net savings should be ₹420.

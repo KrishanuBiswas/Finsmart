@@ -19,7 +19,7 @@ for(const file of await readdir('src')){
 const icons=Object.fromEntries([...names].map(n=>[n,lucide[n].map(([tag,props])=>`<${tag} ${Object.entries(props).map(([k,v])=>`${k}="${v}"`).join(' ')}/>`).join('')]))
 const output=await build({entryPoints:['src/app.js'],bundle:true,minify:true,charset:'utf8',target:'es2022',write:false,define:{__ICONS__:JSON.stringify(icons)}})
 const script=output.outputFiles[0].text.replaceAll('__MARK_URL__',mark)
-const styles=await Promise.all(['style','components','planner'].map(file=>readFile(`src/${file}.css`,'utf8')))
+const styles=await Promise.all(['style','components','planner','banking'].map(file=>readFile(`src/${file}.css`,'utf8')))
 const css=(await transform(styles.join('\n').replace('__FONT__',font).replace('__ART__',svgURL(landscape())),{loader:'css',minify:true})).code
 const policy=`default-src 'none'; script-src 'sha256-${digest(script)}'; style-src 'unsafe-inline'; font-src data:; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'`
 const html=hosted=>`<!doctype html>

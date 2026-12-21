@@ -8,6 +8,9 @@ import {answer} from './tools.js'
 import {spendingPlan} from './spending.js'
 import {planForm,readPlan,purchaseResult} from './planner.js'
 import {entryForm,entry,filtersForm,catPick,names,field,nameField,amountField,passwordField,newPassword,openingField} from './forms.js'
+import {banks,scenarios} from './bank-demo.js'
+import {bankConsent,postingReview} from './bank-view.js'
+import {rememberBanks,rememberedBanks,syncDemo} from './bank-client.js'
 
 const $=selector=>document.querySelector(selector)
 const root=$('#app'),dialog=$('#modal'),toast=$('#message')
@@ -17,6 +20,7 @@ const TIMEOUT=10*60*1000
 let dark=false
 try {dark=localStorage.getItem(themeKey)==='dark'} catch {}
 let s,raw=null,access=null,submitModal=null,busy=false,toastTimer,lastActive=Date.now(),lockPending=false
+let priorDemo=null
 
 function notify(message,error=false) {
   clearTimeout(toastTimer)
@@ -132,6 +136,92 @@ function boot() {
     else startDemo()
   } catch(error) { startDemo();notify(error.message,true) }
 }
+// Only simulation state can enter this path. Drop access to any personal vault.
+async function loadBanks(links,selected,message='',resume=false) {
+  const before=s?.bank
+  const result=await syncDemo(links,before?s.data:null)
+  if(!before){
+    if(s?.demo)priorDemo=s
+    access=null
+    raw=null
+    $('#print').replaceChildren()
+    s=freshState(result.data,true)
+  }
+  s.data=result.data
+  s.bank={...result.bank,selected:links.some(x=>x.id===selected)?selected:links[0].id}
+  const saved=rememberBanks(links)
+  if(!before&&!resume)navigate('banks')
+  else finish()
+  if(!saved)notify('This tab can’t remember simulated activity. Reloading will reset it.',true)
+  else if(message)notify(message)
+}
+function exitBank() {
+  rememberBanks([])
+  hideModal()
+  $('#print').replaceChildren()
+  const previous=priorDemo
+  priorDemo=null
+  s=null
+  if(location.hash!=='#overview')location.hash='overview'
+  if(previous){s=previous;s.dark=dark;navigate('overview')}
+  else boot()
+  notify('Bank demo closed. Sample accounts removed.')
+}
+function connectBank(id) {
+  const bank=banks.find(x=>x.id===id)
+  const links=s.bank?.links||[]
+  ensure(bank&&!links.some(x=>x.id===id),'Choose a different demo account.')
+  modal('Connect demo account',bankConsent(id,!s.demo),'Connect & sync',()=>
+    loadBanks([...links,{id,linkedOn:today(),events:[]}],id,bank.name+' connected · Sample transactions synced'))
+}
+function disconnectBank(id) {
+  const b=banks.find(x=>x.id===id)
+  const keep=s.bank.links.filter(x=>x.id!==id)
+  confirmation('Disconnect '+b.name+'?','This removes the simulated balance and activity for •• '+b.last4+'. '+
+    (keep.length?'Your plan will update for the remaining account.':'This is the last account, so you’ll leave the bank demo.'),
+    'Disconnect',()=>keep.length?loadBanks(keep,keep[0].id,b.name+' disconnected'):exitBank(),true)
+}
+function reviewPosting(id) {
+  ensure(s.bank,'Open the bank demo first.')
+  const tx=s.data.transactions.find(x=>x.id===id)
+  modal(tx.name,postingReview(tx),'Save category',v=>commit(data=>{
+    data.transactions.find(x=>x.id===id).category=v.category
+  },'Category updated'))
+}
+async function refreshBanks(kind) {
+  const {links,selected}=s.bank
+  const next=structuredClone(links)
+  const sample=scenarios.find(x=>x.id===kind)
+  if(sample){
+    const sequence=1+Math.max(0,...links.flatMap(x=>x.events.map(e=>e.sequence)))
+    next.find(x=>x.id===selected).events.push({kind,day:today(),sequence})
+  }
+  const sync=$('[data-action="bank-sync"]')
+  busy=true
+  if(sync){sync.setAttribute('aria-busy','true');sync.textContent='Syncing…'}
+  try {
+    await loadBanks(next,selected,sample?'Simulated '+sample.label.toLowerCase()+' · '+money(sample.amount)+' · Balance updated':'All demo accounts up to date')
+    const target=sample?'[data-action="bank-post"][data-id="'+sample.id+'"]':'[data-action="bank-sync"]'
+    $(target)?.focus({preventScroll:true})
+  } catch(error) {
+    render()
+    showError(error)
+  } finally {
+    busy=false
+    if(s&&s.route!==routeName())navigate(routeName())
+  }
+}
+async function resumeBankDemo(links) {
+  busy=true
+  root.innerHTML='<main class="locked"><p role="status">Syncing sample accounts…</p></main>'
+  try {await loadBanks(links,links[0].id,'',true)}
+  catch{
+    rememberBanks([])
+    busy=false
+    boot()
+    notify('Bank demo could not resume. Reconnect a sample account to try again.',true)
+  } finally {busy=false}
+}
 // Commit only after validation and storage both succeed. The rendered state stays intact on failure.
 async function commit(fn,message,after) {
   const copy=structuredClone(s.data)
@@ -174,6 +264,11 @@ function start() {
     ${button('help','How does local storage work?','','text')}`)
 }
 function workspace() {
+  if(s.bank){
+    modal('Bank demo','<p>This simulation uses fictional balances and transactions. Exit to remove its sample accounts from this tab.</p>'+
+      link('banks','Manage demo accounts')+button('bank-exit','Exit bank demo','LogOut','primary')+button('settings','Settings','Settings'))
+    return
+  }
   modal('Workspace',`<div class="message-box"><b>${h(s.data.name)}</b><p>${s.demo?'You are exploring fictional data. Changes reset when you refresh.':'Your personal ledger is saved in this browser.'}</p></div>
     ${s.demo?button('start','Open personal workspace','ArrowUpRight','primary'):button('lock','Lock workspace','LockKeyhole','primary')}
     ${button('settings','Settings & data','Settings')}${button('help','Help & privacy','CircleHelp')}`)
@@ -184,7 +279,8 @@ function guide() {
     <h3>What the figures mean</h3><p>Total balance is your opening amount plus income minus expenses up to the selected month. Income and expenses cover just that month. Changes compare recorded totals to the entire preceding month. Click a cash flow bar to switch months.</p>
     <p>Goals, loans, investments and shared expenses are separate trackers. They never change your balance directly. Marking a bill paid creates an expense dated today. Deleting that transaction won’t reopen the bill.</p>
     <h3>Safe to spend</h3><p>Set a payday, a cash buffer and any extra savings. Add all upcoming payments as bills. Mark them paid from Bills & reminders to avoid counting them again as everyday spending. Try a purchase to see what would remain. This estimate depends on complete records and does not check your bank balance.</p>
-    <h3>Privacy and security</h3><p>Your personal records are encrypted in this browser. There are no bank connections, analytics trackers, cloud accounts or SMS permissions. A hosting provider may log visits. Use a trusted device and lock the app when you leave. It locks after 10 minutes of inactivity.</p>
+    <h3>Bank demo</h3><p>Choose Bank accounts to try two fictional banks. Simulated balances and payments stay separate from your records. No credentials or real bank access are involved.</p>
+    <h3>Privacy and security</h3><p>Your personal records are encrypted in this browser. There are no live bank connections, analytics trackers, cloud accounts or SMS permissions. A hosting provider may log visits. Use a trusted device and lock the app when you leave. It locks after 10 minutes of inactivity.</p>
     <h3>Backup and recovery</h3><p>One personal workspace is available per browser profile and site. Save encrypted backups from Settings. Clearing browser data, private browsing, or moving the app can make records unavailable. CSV and printouts are unencrypted. A lost password cannot be recovered.</p>
     <h3>Using the original version</h3><p>Export JSON from Advanced Tools, then choose Restore. Old browser entries, including any unprotected login data, are separate. Remove them in the old site’s browser settings after verifying your backup.</p>
     <p>Finsmart is a record-keeping tool. Estimates are illustrative. It never transfers money.</p></div>
@@ -398,6 +494,8 @@ function mobileNav(open) {
   else $('[data-action="nav"]').focus()
 }
 const commands={
+  'bank-connect':connectBank,'bank-disconnect':disconnectBank,'bank-exit':exitBank,
+  'bank-sync':()=>refreshBanks(),'bank-post':refreshBanks,'bank-review':reviewPosting,
   close:hideModal, nav:()=>mobileNav(true),'close-nav':()=>mobileNav(false),
   start, create:()=>createWorkspace(),workspace,help:guide,settings:()=>navigate('settings'),
   lock:()=>lock(),demo:()=>{startDemo();navigate('overview')},
@@ -450,6 +548,7 @@ document.addEventListener('submit',async e=>{
   const v=Object.fromEntries(new FormData(form))
   if(form.id==='calc') {$('#answer').innerHTML=answer(s.tool,v);return}
   if(form.id==='purchase-check'){
+    if(s.bank){refreshPurchase();return}
     if(s.viewDay!==today()){render();notify('The date changed. Check your updated plan.');return}
     try{
       editor('transactions','',false,null,{type:'expense',category:v.category,amount:paise(v.price),date:today()})
@@ -474,6 +573,12 @@ document.addEventListener('submit',async e=>{
 })
 document.addEventListener('change',e=>{
   const el=e.target
+  if(el.id==='bank-choice'&&s?.bank&&!busy){
+    s.bank.selected=el.value
+    render()
+    $('#bank-choice')?.focus({preventScroll:true})
+    return
+  }
   if(el.id==='chart-period'){s.chart=+el.value;render();$('#chart-period').focus()}
   if(el.id==='year') monthPicker(+el.value)
   if(el.name==='type'&&el.type==='radio') $('#category-block').innerHTML=catPick(s.data,el.value)
@@ -519,7 +624,7 @@ function refreshDay() {
   if(expired()||!s||busy||dialog.open||s.viewDay===today())return
   // Refresh date-sensitive screens without losing an in-progress purchase check
   // or jumping out of the search box. Never replace an open entry form.
-  if(!['spend','overview','transactions','budgets','insights','goals','bills'].includes(s.route))return
+  if(!['banks','spend','overview','transactions','budgets','insights','goals','bills'].includes(s.route))return
   const search=document.activeElement===$('#search')
   const active=document.activeElement.name
   const draft=$('#purchase-check')&&new FormData($('#purchase-check'))
@@ -536,7 +641,9 @@ function refreshDay() {
 setInterval(refreshDay,15000)
 document.addEventListener('visibilitychange',refreshDay)
 window.addEventListener('pagehide',()=>{if(access)lock()})
-boot()
+const demoLinks=rememberedBanks()
+if(demoLinks.length)resumeBankDemo(demoLinks)
+else boot()
 if('serviceWorker' in navigator && location.protocol!=='file:' && document.querySelector('link[rel=manifest]')) {
   navigator.serviceWorker.register('./sw.js').catch(()=>notify('Offline caching is unavailable. Keep a backup.'))
 }

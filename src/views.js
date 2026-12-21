@@ -3,14 +3,15 @@ import {button,ib,h,icon,link,head,empty,opts,metric,summaryCard,tag,meter,cap,t
 import {calculator} from './tools.js'
 import {spendingPage,spendingStrip} from './planner.js'
 import {billsThrough} from './spending.js'
+import {bankPage} from './bank-view.js'
 
 export const menu=[
   ['Workspace',[
-    ['overview','Overview','LayoutDashboard'],['transactions','Transactions','ArrowLeftRight'],['budgets','Budgets','Wallet'],['insights','Insights','ChartPie']
+    ['overview','Overview','LayoutDashboard'],['banks','Bank accounts','Landmark'],['transactions','Transactions','ArrowLeftRight'],['budgets','Budgets','Wallet'],['insights','Insights','ChartPie']
   ]],
   ['Planning',[
     ['spend','Safe to spend','Gauge'],
-    ['goals','Savings goals','Target'],['bills','Bills & reminders','CalendarClock'],['investments','Investments','ChartNoAxesCombined'],['loans','Loans','Landmark']
+    ['goals','Savings goals','Target'],['bills','Bills & reminders','CalendarClock'],['investments','Investments','ChartNoAxesCombined'],['loans','Loans','HandCoins']
   ]],
   ['Tools',[
     ['groups','Split expenses','Users'],['calculators','Calculators','Calculator'],['milestones','Milestones','Award']
@@ -34,14 +35,14 @@ export function shell(s) {
   const {data,route,demo}=s
   const title=routes[route].label
   const monthPicker=['overview','transactions','budgets','insights'].includes(route)
-  const action=actionLabels[route]||(['overview','insights'].includes(route)?actionLabels.transactions:'')
+  const action=s.bank&&['overview','insights','transactions'].includes(route)?'':actionLabels[route]||(['overview','insights'].includes(route)?actionLabels.transactions:'')
   const unread=alerts(data).length
   const name=data.name
   return `<aside class="sidebar" id="nav">
     <div class="brand">${logo}${ib('close-nav','Close navigation','X','','mobile-only')}</div>
     <nav aria-label="Main">${menu.map(([section,items])=>`<div class="group"><h2>${section}</h2>${items.map(([r])=>navItem(r,route)).join('')}</div>`).join('')}</nav>
     <div class="side-foot">
-      ${demo?button('start','Start using Finsmart','ArrowUpRight','start-btn'):button('lock','Lock workspace','LockKeyhole','lock-btn')}
+      ${s.bank?button('bank-exit','Exit bank demo','LogOut','start-btn'):demo?button('start','Start using Finsmart','ArrowUpRight','start-btn'):button('lock','Lock workspace','LockKeyhole','lock-btn')}
       ${navItem('settings',route)}
       <button type="button" class="profile" data-action="workspace"><span class="avatar">${demo?icon('UserRound',21):h(name[0].toUpperCase())}</span><span><b>${h(name)}</b><small>${demo?'Sample data':'On this browser'}</small></span>${icon('ChevronsUpDown',16)}</button>
     </div>
@@ -50,12 +51,13 @@ export function shell(s) {
   <main id="main" tabindex="-1">
     <div class="main-inner">
     <div class="mobile-brand">${ib('nav','Open navigation','Menu','','',23)}${logo}${ib('workspace','Workspace menu','CircleUserRound','','',23)}</div>
-    <header><div class="page-title"><h1>${h(title)}</h1>${demo?'<button type="button" class="btn demo-label" data-action="start">Demo<span> · Get started</span></button>':''}</div>
-      <div class="toolbar">
+    <header><div class="page-title"><h1>${h(title)}</h1>${s.bank?button('bank-exit','Bank demo · Exit','','demo-label bank-exit'):demo?'<button type="button" class="btn demo-label" data-action="start">Demo<span> · Get started</span></button>':''}</div>
+      <div class="toolbar ${route==='banks'?'bank-tools':''}">
         ${monthPicker?`<button type="button" class="btn secondary calendar" data-action="month">${icon('CalendarDays',17)}<span>${route==='transactions'&&s.all?'All dates':monthName(s.month)}</span>${icon('ChevronDown',15)}</button>`:''}
         ${route==='insights'?ib('print','Print report or save as PDF','Printer','','outlined'):''}
         <button type="button" class="ib outlined bell" data-action="alerts" aria-label="Notifications, ${unread} alerts">${icon('Bell',19)}${unread?'<i></i>':''}</button>
         ${route==='spend'&&data.plan?button('plan','Edit plan','SlidersHorizontal','primary'):''}
+        ${route==='banks'&&s.bank?button('bank-sync','Sync now','RefreshCw','secondary'):''}
         ${action?add(actionLabels[route]?route:'transactions',action):''}
       </div>
     </header>
@@ -91,7 +93,7 @@ function overview(s) {
   const budgets=budgetStats(data,month).filter(b=>b.period==='monthly')
   return `<div class="stats">
     <section class="card balance landscape">
-      <div class="balance-title">Total balance${ib('hide',hidden?'Show balance':'Hide balance',hidden?'EyeOff':'Eye','','',17)}</div>
+      <div class="balance-title">Total balance${ib('hide',hidden?'Show balance':'Hide balance',hidden?'EyeOff':'Eye','','',17)}<a class="bank-jump" href="#banks">${icon('Landmark',14)}${s.bank?'Accounts':'Connect bank'}</a></div>
       <strong>${hidden?'••••••':money(balance)}</strong>
       <div class="balance-change"><span>${icon(net>=0?'ArrowUpRight':'ArrowDownRight',15)}${hidden?'••••':(net>0?'+':'')+money(net)}</span>${month===currentMonth()?'this month':monthName(month,false)}</div>
     </section>
@@ -102,7 +104,7 @@ function overview(s) {
   <div class="dashboard-grid">
     ${cashChart(data,month,s.chart)}${donutCard(rows.filter(t=>t.type==='expense'))}
     <section class="card recent">${head('Recent transactions',link('transactions','View all'))}
-      ${rows.length?rows.slice(0,5).map(x=>transaction(x)).join(''):empty('ArrowLeftRight','No transactions this month','Add a transaction or import a CSV file.',button('csv','Import CSV','FileUp'))}
+      ${rows.length?rows.slice(0,5).map(x=>transaction(x,null,s.bank)).join(''):s.bank?empty('ArrowLeftRight','No activity this month','Only simulated bank transactions appear here.',link('banks','Bank accounts')):empty('ArrowLeftRight','No transactions this month','Add a transaction or import a CSV file.',button('csv','Import CSV','FileUp'))}
     </section>
     <section class="card budget-list">${head('Monthly budgets',link('budgets','View all'))}
       ${budgets.length?budgets.slice(0,4).map(b=>budgetLine(b)).join(''):empty('Wallet','Set a monthly limit','Track your spending by category.',add('budgets','Set budget','secondary'))}
@@ -114,17 +116,17 @@ function budgetLine(x) {
     <span class="row"><b>${h(x.category)}</b><span><b>${money(x.spent)}</b> / ${money(x.amount)}</span></span>
     ${meter(x.used,x.remaining<0?'red':x.used>=80?'warm':'')}</button>`
 }
-function transaction(x,selection=null) {
+function transaction(x,selection=null,bank=null) {
   const inc=x.type==='income'
   return `<div class="transaction">
-    ${selection?`<input type="checkbox" class="select-row" aria-label="Select ${h(x.name)}" value="${x.id}" ${selection.has(x.id)?'checked':''}>`:''}
-    <button type="button" class="tx-main" data-action="edit" data-id="transactions:${x.id}">
+    ${selection&&!bank?`<input type="checkbox" class="select-row" aria-label="Select ${h(x.name)}" value="${x.id}" ${selection.has(x.id)?'checked':''}>`:''}
+    <button type="button" class="tx-main" data-action="${bank?'bank-review':'edit'}" data-id="${bank?'':'transactions:'}${x.id}">
       ${tile(x.category,inc?'ArrowDownLeft':'ReceiptText',inc?'green':'neutral')}
       <span class="tx-name"><b>${h(x.name)}</b><small>${h(x.category)}<span class="inline-date"> · ${niceDate(x.date,!!selection)}</span></small></span>
       <span class="tx-date">${niceDate(x.date,!!selection)}</span>
       <strong class="${inc?'good':''}">${inc?'+':'−'}${money(x.amount)}</strong>
     </button>
-    ${selection?ib('more','Actions for '+x.name,'Ellipsis',x.id):''}
+    ${selection&&!bank?ib('more','Actions for '+x.name,'Ellipsis',x.id):''}
   </div>`
 }
 export const filtered=s=>filterRows(s.data.transactions,{...s.filters,month:s.all?'':s.month})
@@ -134,19 +136,20 @@ export function txList(s) {
   s.page=Math.min(s.page,pages-1)
   const page=rows.slice(s.page*size,(s.page+1)*size)
   const {net}=summary(rows)
-  return `<div class="row list-head"><div class="row">${rows.length?`<input type="checkbox" id="check-page" aria-label="Select this page" ${page.every(x=>sel.has(x.id))?'checked':''}>`:''}
+  return `<div class="row list-head"><div class="row">${rows.length&&!s.bank?`<input type="checkbox" id="check-page" aria-label="Select this page" ${page.every(x=>sel.has(x.id))?'checked':''}>`:''}
     <b>${sel.size?sel.size+' selected':rows.length+' transaction'+(rows.length===1?'':'s')}</b></div>
     <div class="row">${sel.size?button('bulk','Delete','Trash2','text danger-ink'):`<span>Net <b>${money(net)}</b></span>`}</div></div>
-    ${page.map(x=>transaction(x,sel)).join('')||empty('Search','No matching transactions','Change the date range, adjust the filters or add an entry.',button('reset-filter','Show all dates'))}
+    ${page.map(x=>transaction(x,sel,s.bank)).join('')||empty('Search','No matching transactions','Change the date range or adjust the filters.',button('reset-filter','Show all dates'))}
     ${pages>1?`<div class="row pager">${button('prev','Previous','ChevronLeft','secondary','',s.page?'':'disabled')}Page ${s.page+1} of ${pages}${button('next','Next','ChevronRight','secondary','',s.page+1<pages?'':'disabled')}</div>`:''}`
 }
 function transactions(s) {
   const f=s.filters
   const active=Object.keys(f).some(k=>k!=='q'&&f[k]&&f[k]!=='newest')
-  return `<section class="card ledger">
+  return `<section class="card ledger${s.bank?' bank-ledger':''}">
+    ${s.bank?`<p class="bank-note">Simulated bank entries · Choose a transaction to review its category. ${link('banks','Bank accounts')}</p>`:''}
     <div class="search-row"><label class="search">${icon('Search',18)}<input id="search" value="${h(f.q)}" aria-label="Search transactions" placeholder="Search transactions" type="search" maxlength="120"></label>
     ${button('filter',active?'Filters on':'Filters','SlidersHorizontal',active?'tint':'secondary')}
-    ${button('csv','Import','Upload')}${button('export','Export','Download')}</div>
+    ${s.bank?'':button('csv','Import','Upload')}${button('export','Export','Download')}</div>
     <div id="rows">${txList(s)}</div></section>`
 }
 function insights(s) {
@@ -208,14 +211,14 @@ function bills(s) {
   const total=sum(soon,'total')
   const counts=new Map(soon.map(b=>[b.id,b.count]))
   return summaryCard(metric('Due within 7 days',Number.isSafeInteger(total)?money(total):'Check dates','Includes overdue bills'),metric('Overdue payments',sum(overdue,'count')),metric('Active reminders',bills.length))+
-    `<p class="caption">Reminders appear here and in notifications. Mark a bill paid after paying it elsewhere to record the expense.</p>`+
+    `<p class="caption">${s.bank?'These sample reminders reserve cash in your plan. In the bank demo, only bank transactions change the balance.':'Reminders appear here and in notifications. Mark a bill paid after paying it elsewhere to record the expense.'}</p>`+
     grid(bills.map(b=>{
       const n=counts.get(b.id)||0
       return detail('bills',b,b.name,cap(b.frequency)+' · '+b.category,'CalendarClock',
         pair(n>1?'Per payment':'Amount due',money(b.amount))+
         (n>1?pair(n+' payments through '+niceDate(shiftDay(today(),7),false),money(b.amount*n)):'')+
         pair(b.due<today()?'Overdue':'Next due',niceDate(b.due),b.due<=today()?'bad':''),
-        button('pay',n>1?'Mark one paid':'Mark paid','Check','tint',b.id))
+        s.bank?'':button('pay',n>1?'Mark one paid':'Mark paid','Check','tint',b.id))
     }),empty('CalendarClock','No upcoming bills','Add a one-time or recurring bill.',add('bills','Add bill')))
 }
 function investments(s) {
@@ -255,6 +258,10 @@ function achievements(s) {
 }
 function settings(s) {
   const item=(title,text,action)=>`<div class="row setting"><div><h3>${title}</h3><p>${text}</p></div>${action}</div>`
+  if(s.bank)return `<section class="card settings">${head('Bank demo')}
+    ${item('Simulated accounts','This demo uses fictional data. It cannot read real accounts or access your personal ledger.',link('banks','Manage accounts'))}
+    ${item('Appearance','Choose a light or dark background.',button('theme',s.dark?'Use light mode':'Use dark mode',s.dark?'Sun':'Moon'))}
+    ${item('Leave the demo','Remove sample accounts and simulated activity from this tab.',button('bank-exit','Exit bank demo','LogOut'))}</section>`
   return `<section class="card settings">${head('Workspace')}
     ${s.demo?item('Demo workspace','Sample entries and edits disappear when you refresh. Switch to your personal workspace to save your own data.',button('start','Get started','ArrowUpRight','primary')):item(h(s.data.name),'Stored in this browser only. Locks automatically after 10 minutes of inactivity.',button('rename','Rename','Pencil'))}
     ${s.demo?'':item('Opening balance · '+money(s.data.opening),'The amount you had before the first transaction in this ledger.',button('opening','Edit balance','Wallet'))}
@@ -270,5 +277,5 @@ function settings(s) {
   </section>`
 }
 function page(s) {
-  return ({overview,transactions,budgets,spend:spendingPage,insights,bills,goals,investments,loans,groups,calculators:calculator,milestones:achievements,settings})[s.route](s)
+  return ({overview,banks:bankPage,transactions,budgets,spend:spendingPage,insights,bills,goals,investments,loans,groups,calculators:calculator,milestones:achievements,settings})[s.route](s)
 }

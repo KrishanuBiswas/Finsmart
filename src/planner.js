@@ -82,7 +82,7 @@ export function purchaseResult(data,p,value,category) {
       </div>`
   }catch(error){return `<p class="error">${h(error.message)}</p>`}
 }
-function purchaseCard(data,p,demo) {
+function purchaseCard(data,p,demo,bank) {
   const initial=demo?1500:''
   return `<section class="card purchase-card">
     ${head('Can I afford it?',icon('ShoppingBag',21),'Try a price without changing your transactions.')}
@@ -90,7 +90,7 @@ function purchaseCard(data,p,demo) {
       ${columns(field('Price (₹)','price',initial,'inputmode="decimal" min="0.01" step="0.01" max="999999999.99" placeholder="0.00" required','number'),pick('Category','category',categoryList(data,'expense'),'Shopping'))}
       <div class="price-chips">${[500,1500,3000,5000].map(n=>button('price',money(n*100),'','secondary',n)).join('')}</div>
       <div id="purchase-result" aria-live="polite">${purchaseResult(data,p,String(initial),'Shopping')}</div>
-      <div class="row"><small>Review before saving</small><button type="submit" class="btn primary">${icon('Plus',16)}Log as expense</button></div>
+      ${bank?`<div class="row"><small>Preview only · Bank demo</small>${link('banks','Simulate a transaction')}</div>`:`<div class="row"><small>Review before saving</small><button type="submit" class="btn primary">${icon('Plus',16)}Log as expense</button></div>`}
     </form>
   </section>`
 }
@@ -126,5 +126,5 @@ export function spendingPage(s) {
     const expired=p.state==='expired'
     return `<section class="card plan-welcome">${empty('Gauge',expired?'Your plan ended on '+niceDate(p.payday):'What can you spend today?',expired?'Update your transactions, then choose your next payday. No income was added automatically.':'Choose a payday and the money you want to keep aside. Finsmart estimates what’s left for each day and lets you try a purchase first.',setupButton(expired?'Set next payday':'Set up plan'))}</section>`
   }
-  return `<div class="plan-grid">${dailyCard(p)}${purchaseCard(s.data,p,s.demo)}${mathCard(p)}${reservesCard(p)}</div>`
+  return `<div class="plan-grid">${dailyCard(p)}${purchaseCard(s.data,p,s.demo,s.bank)}${mathCard(p)}${reservesCard(p)}</div>`
 }

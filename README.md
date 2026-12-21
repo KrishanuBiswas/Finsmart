@@ -2,15 +2,16 @@
 
 **How much can I spend today and still cover my bills until payday?** Finsmart helps you answer that question using your own transactions, upcoming bills and savings goals. It tracks money in Indian rupees and runs in your browser.
 
-[Desktop app](Finsmart.html) · [Website package](Finsmart-Website.zip) · [Launch guide](LAUNCH.md) · [2.1.1 test report](QA.md)
+[Desktop app](Finsmart.html) · [Website package](Finsmart-Website.zip) · [Banking demo](BANKING.md) · [Launch guide](LAUNCH.md) · [3.0 beta test report](QA.md)
 
 ![Finsmart dashboard showing example balances, spending categories and recent transactions](Finsmart-preview.png)
 
 ## Quick start
 
-1. On GitHub, open [Finsmart.html](Finsmart.html), choose **Download raw file** and open the saved file in a desktop browser. You can also use **Code → Download ZIP** and extract the project.
-2. Try **Check a purchase** in the demo. Change the price or category to see what you would have left today and how the purchase would affect your budget. The demo uses fictional records and resets when you reload.
-3. To keep your own records, choose **Start using Finsmart** and set a password of at least 12 characters. Save an encrypted backup using **Settings → Download backup**. Keep the password safe. Finsmart cannot recover it.
+1. Open [Finsmart.html](Finsmart.html) in a desktop browser. If viewing the file on GitHub, download the raw file first.
+2. Choose **Connect bank → Grove Bank → Connect & sync**. This starts a separate simulation with a fictional balance and automatic transaction categories. Select **Coffee** to see ₹185 deducted without typing an amount. The [banking guide](BANKING.md) explains the example and the future provider interface.
+3. Select **Check a purchase** to see what a price would leave you today. Exit the bank demo to clear its accounts. The standard sample workspace resets on reload.
+4. To keep your own records, choose **Start using Finsmart** and set a password of at least 12 characters. Save an encrypted backup using **Settings → Download backup**. Keep the password safe. Finsmart cannot recover it.
 
 **Your records stay in this browser profile.** Changing devices, moving a local file or clearing site data can make them inaccessible. For ongoing use, keep a stable HTTPS address and make regular backups. Finsmart does not connect to a bank or initiate payments.
 
@@ -18,13 +19,14 @@
 
 | Tool | How it helps |
 | --- | --- |
+| Bank accounts | Try two fictional accounts, sync their balances, simulate a new payment and review its category. |
 | Safe to spend | Reserve upcoming bills, savings and a cash buffer, then preview a purchase before recording it. |
 | Transactions and insights | Search your records, import or export CSV files and compare monthly income and expenses. |
 | Budgets and reminders | Track weekly and monthly limits and mark individual recurring bills paid. |
 | Goals, investments and loans | Update savings progress, record investment values and review repayment schedules. |
 | Shared expenses | Divide a cost among group members and record settlements. |
 
-![Safe to spend showing a daily allowance, upcoming payments and a purchase preview using demo data](Safe-to-spend.png)
+![Bank demo showing two fictional accounts and four preset transactions](Bank-demo.png)
 
 ## Run from source
 
@@ -34,7 +36,7 @@ For local development, use Node.js 22 or later and npm from this directory.
     npm run build
     npm start
 
-Visit [the local preview](http://127.0.0.1:4317/). The loopback server serves only the built site. The build creates **dist/** for hosting and **Finsmart.html** for a portable copy. Edit files in **src/** and **scripts/**, then rebuild. No build tools are required to run either output. To deploy, follow [the launch guide](LAUNCH.md) and serve the contents of **dist/** or the website ZIP.
+Visit [the local preview](http://127.0.0.1:4317/). The loopback server serves the built site and a stateless banking simulation. The build creates **dist/** for hosting and **Finsmart.html** for a portable copy. Both include the offline bank simulator. Edit files in **src/**, **server/** and **scripts/**, then rebuild. No build tools are required to run either output. To deploy, follow [the launch guide](LAUNCH.md) and serve the contents of **dist/** or the website ZIP.
 
 ## Moving from the original project
 
@@ -47,6 +49,10 @@ Visit [the local preview](http://127.0.0.1:4317/). The loopback server serves on
 The original ZIP had no index page. Legacy page names now lead to the matching tools in the new application, including premium.html → Overview and analytics.html → Insights.
 
 ## Safe to spend
+
+![Safe to spend showing a daily allowance, upcoming payments and a purchase preview using demo data](Safe-to-spend.png)
+
+The following posting and bill controls apply to the standard demo and personal workspace. In the bank demo, simulate an account event to change the balance. Purchase previews and bill reminders cannot create a separate posting there.
 
 Choose **Check a purchase** on the demo overview. In a personal workspace choose **Safe to spend → Set up plan**. Choose a payday in the next 366 days. Enter additional savings and a cash buffer. If savings already assigned to goals are part of your recorded balance, turn on goal protection to reserve their current totals as well. Keep the three amounts separate.
 
@@ -75,6 +81,8 @@ Choose **Check a purchase** on the demo overview. In a personal workspace choose
 | File | Responsibility |
 | --- | --- |
 | src/model.js | Civil dates, integer-paise ledger arithmetic, budgeting and calculators |
+| src/bank-*.js, src/banking.css | Bank screens, fixture data, sync, statement reconciliation and automatic categories |
+| server/banking.js, server/provider.js | Development demo endpoint and server-side provider interface |
 | src/spending.js, planner.js, planner.css | Daily allocation, bills through payday, live purchase previews and plan preferences |
 | src/records.js | Record validation, original exports, payment excerpts and CSV |
 | src/vault.js | Browser encryption and storage, stale-write checks and cross-tab coordination |
@@ -93,11 +101,11 @@ Encryption does not protect an unlocked page, a compromised browser, a malicious
 
 ## Verification
 
-Run **npm run check** with desktop Chrome installed. It builds both outputs, runs 31 model and data tests, exercises the app with Playwright, simulates a year change and checks layouts and accessibility with axe-core. See [the test report](QA.md) for the issues fixed in this release. To run the workflow in Edge from PowerShell, set the browser channel for the test process.
+Run **npm run check** with desktop Chrome installed. It builds both outputs, runs 44 model, data and provider tests, exercises the app with Playwright, simulates a year change and checks layouts and accessibility with axe-core. See [the test report](QA.md) for the checks performed. To run the workflow in Edge from PowerShell, set the browser channel for the test process.
 
     $env:BROWSER_CHANNEL = "msedge"
     npm run test:browser
 
-The release was exercised in Chrome and Edge in temporary profiles, including offline reload, restore, a simulated full browser store, inactivity lock, password rotation, original data import and cross-tab changes. The automated layout sweep covers all 13 screens at 320, 390, 768, 1024 and 1366 CSS pixels. Automated accessibility scans cover desktop and phone layouts and selected forms. They do not replace manual keyboard, screen reader, physical-device and public hosting checks.
+The release was exercised in Chrome and Edge in temporary profiles, including bank simulation, offline reload, restore, a simulated full browser store, inactivity lock, password rotation, original data import and cross-tab changes. The automated layout sweep covers all 14 screens at 320, 390, 768, 1024 and 1366 CSS pixels. Automated accessibility scans cover desktop and phone layouts and selected forms. They do not replace manual keyboard, screen reader, physical-device and public hosting checks.
 
 Lucide icons and DM Sans are distributed with license notices in the generated HTML and dist/NOTICE.txt. No license is asserted here for the owner's original project.

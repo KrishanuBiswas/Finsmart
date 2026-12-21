@@ -22,7 +22,7 @@ async function check(label) {
 try{
   await page.goto(pathToFileURL(resolve('Finsmart.html')).href)
   const routes=await page.locator('.nav-link').evaluateAll(links=>links.map(x=>x.hash))
-  assert.equal(routes.length,13)
+  assert.equal(routes.length,14)
   for(const width of [1366,1024,768,390,320]){
     await page.setViewportSize({width,height:768})
     for(const route of routes) {
@@ -53,5 +53,37 @@ try{
   await check('dark spending plan')
   await page.locator('#purchase-check [name=price]').fill('400000')
   await check('shortfall')
+  await page.locator('[data-action=nav]').click()
+  await page.locator('.nav-link[href="#banks"]').click()
+  for(const id of ['grove','tide']) {
+    await page.locator(`[data-action="bank-connect"][data-id="${id}"]`).click()
+    await check('connect '+id)
+    await page.locator('#modal [type=submit]').click()
+    await page.locator(`[data-action="bank-disconnect"][data-id="${id}"]`).waitFor({timeout:4000})
+    await check('connected '+id)
+  }
+  await page.locator('.bank-entry').first().click()
+  await check('bank category review')
+  await page.keyboard.press('Escape')
+  await page.locator('[data-action=bank-disconnect]').first().click()
+  await check('disconnect')
+  await page.keyboard.press('Escape')
+  for(const width of [320,390,768,1024,1366]){
+    await page.setViewportSize({width,height:768})
+    const nav=async route=>{
+      if(width<=930)await page.locator('[data-action=nav]').click()
+      await page.locator(`.nav-link[href="${route}"]`).click()
+    }
+    if(width===390){
+      await nav('#settings')
+      await page.locator('[data-action=theme]').click()
+    }
+    for(const route of ['#banks','#overview','#transactions','#budgets','#spend','#insights','#settings']){
+      await nav(route)
+      if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))errors.add('Bank demo overflow '+width+route)
+      if(width===1366||width===390)await check('bank demo '+width+route)
+    }
+  }
+  console.log('Checked connected accounts and bank demo forms')
   assert.deepEqual([...errors],[])
 }finally{await browser.close()}
